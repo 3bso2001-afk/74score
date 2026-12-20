@@ -189,7 +189,7 @@ async function egyptMatches(dateIso) {
   });
 }
 async function getMatches(dateIso) {
-  return cached('matches:' + dateIso, 25000, async () => {
+  return cached('matches:' + dateIso, 12000, async () => {
     const results = await Promise.allSettled(LEAGUES.map(l =>
       l.code === 'egy.1' ? egyptMatches(dateIso) : espnMatches(l, dateIso)));
     const sections = LEAGUES.map((l, i) => ({
@@ -208,7 +208,7 @@ async function getMatches(dateIso) {
 
 /* match detail: events, lineups, stats, broadcasts */
 async function getMatchDetail(leagueCode, eventId) {
-  return cached(`match:${leagueCode}:${eventId}`, 25000, async () => {
+  return cached(`match:${leagueCode}:${eventId}`, 12000, async () => {
     if (leagueCode === 'egy.1') {
       return { unavailable: true, reason: 'أحداث وتشكيلات ماتشات الدوري المصري غير متاحة من المصدر المجاني حاليًا', events: [], lineups: null };
     }
@@ -417,10 +417,10 @@ async function getSport(sportAr) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=15', 'Access-Control-Allow-Origin': '*' });
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=10, stale-while-revalidate=20', 'Access-Control-Allow-Origin': '*' });
   res.end(body);
 }
-const server = http.createServer(async (req, res) => {
+async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const p = decodeURIComponent(url.pathname);
   try {
@@ -461,15 +461,20 @@ const server = http.createServer(async (req, res) => {
     console.error(p, e.message);
     sendJson(res, 502, { error: 'المصدر غير متاح مؤقتًا، حاول تاني', detail: String(e.message || e) });
   }
-});
+}
+const server = http.createServer(handler);
 
 /* warm cache + live refresh every 30s (shared by all visitors) */
 async function warm() {
   try { const d = await getMatches(cairoDate()); console.log(`[74score] ${d.date} matches=${d.total} live=${d.liveCount} updated=${d.updatedAt}`); }
   catch (e) { console.error('[74score] warm failed', e.message); }
 }
-server.listen(PORT, () => {
-  console.log(`74 Score running on http://localhost:${PORT}`);
-  warm();
-  setInterval(() => { cache.delete('matches:' + cairoDate()); warm(); }, 30000);
-});
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`74 Score running on http://localhost:${PORT}`);
+    warm();
+    setInterval(() => { cache.delete('matches:' + cairoDate()); warm(); }, 15000);
+  });
+}
+module.exports = handler;
+module.exports.handler = handler;
