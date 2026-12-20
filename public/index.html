@@ -372,7 +372,7 @@ let touchY=null;
 addEventListener('touchstart',e=>{touchY=e.touches[0].clientY},{passive:true});
 addEventListener('touchend',e=>{if(touchY!=null&&e.changedTouches[0].clientY-touchY>90&&scrollY===0){toast('⚽ بنحدّث…');loadMatches(true)}touchY=null},{passive:true});
 renderMatches();loadMatches();
-setInterval(()=>{if(!document.hidden)loadMatches()},30000);
+setInterval(()=>{if(!document.hidden)loadMatches()},15000);
 </script>
 </body>
 </html>
